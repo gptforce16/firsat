@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kişisel MiniCAD - Nokta Düzenleme & Ortho</title>
+    <title>Kişisel MiniCAD - Akıllı Arayüz & Nokta Düzenleme</title>
     <style>
         body {
             margin: 0;
@@ -24,15 +24,19 @@
             position: absolute;
         }
 
+        /* Üst Menü (Tüm yatay kontroller burada birleşti) */
         #top-toolbar {
             top: 15px;
             left: 15px;
-            padding: 8px;
+            right: 15px; /* Genişliği ekrana göre yayılır */
+            padding: 8px 15px;
             display: flex;
-            gap: 5px;
+            gap: 8px;
             align-items: center;
+            flex-wrap: wrap; /* Ekrana sığmazsa alt satıra geçer */
         }
 
+        /* Sol Araç Çubuğu (Çizim Modları) */
         #left-toolbar {
             top: 50%;
             left: 15px;
@@ -43,29 +47,22 @@
             gap: 8px;
         }
 
-        #search-toolbar {
-            top: 15px;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 8px 12px;
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-
+        /* Arama Kutusu Stili */
         #search-input {
             padding: 8px 12px;
             border: 1px solid #ccc;
             border-radius: 4px;
-            width: 250px;
+            width: 220px;
             font-size: 13px;
             outline: none;
         }
         #search-input:focus { border-color: #0078D7; }
 
+        /* Ayraçlar */
         .toolbar-divider { width: 1px; height: 24px; background-color: #ccc; margin: 0 5px; }
         .toolbar-divider-h { height: 1px; width: 100%; background-color: #ccc; margin: 5px 0; }
 
+        /* Buton Standartları */
         button {
             padding: 8px 12px;
             background-color: #f3f2f1;
@@ -86,13 +83,15 @@
         button.active-tool { background-color: #0078D7; color: white; }
         button.active-tool:hover { background-color: #005A9E; }
 
+        /* Özel Renkli Butonlar */
         .btn-green { color: #107C10; } .btn-green:hover { background-color: #107C10; color: white; }
         .btn-red { color: #D13438; } .btn-red:hover { background-color: #D13438; color: white; }
         .btn-blue { color: #0078D7; } .btn-blue:hover { background-color: #0078D7; color: white; }
         .btn-orange { color: #D83B01; } .btn-orange:hover { background-color: #D83B01; color: white; }
 
+        /* Sağ Taraf Katman Paneli (Yeri Düzeltildi) */
         #layer-panel {
-            top: 15px;
+            top: 80px; /* Üst menü ile çakışmaması için aşağı alındı */
             right: 15px;
             width: 250px;
             transition: height 0.3s ease;
@@ -110,12 +109,21 @@
         }
         #layer-header:hover { background-color: #f0f0f0; }
 
-        #layer-list { padding: 10px; display: flex; flex-direction: column; gap: 8px; background: white; }
+        #layer-list { 
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 8px; 
+            background: white; 
+            max-height: calc(100vh - 200px); /* Ekrana sığmazsa scroll çıkar */
+            overflow-y: auto;
+        }
 
         .layer-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #444; padding: 4px 0; }
         .layer-color-box { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #aaa; display: inline-block; }
         input[type="radio"], input[type="checkbox"] { margin: 0; cursor: pointer; }
 
+        /* Alt Bilgi Çubuğu */
         #status-bar {
             position: absolute; bottom: 0; left: 0; right: 0; background: rgba(243, 242, 241, 0.9);
             padding: 6px 15px; font-size: 12px; border-top: 1px solid #ccc; display: flex;
@@ -129,6 +137,7 @@
 </head>
 <body>
 
+    <!-- Sol Araç Çubuğu (Çizim) -->
     <div id="left-toolbar" class="panel-glass">
         <button id="btn-select" title="Seç / Taşı / Nokta Düzenle (S)">↖ Seç/Nokta</button>
         <div class="toolbar-divider-h"></div>
@@ -138,30 +147,35 @@
         <button id="btn-text" title="Yazı/Etiket">T Yazı</button>
     </div>
 
+    <!-- Üst Araç Çubuğu (Tamamen Birleştirilmiş Akıllı Menü) -->
     <div id="top-toolbar" class="panel-glass">
         <button id="btn-undo" title="Geri Al (Ctrl+Z)">↩</button>
         <button id="btn-redo" title="İleri Al (Ctrl+Y)">↪</button>
         <div class="toolbar-divider"></div>
+        
         <button id="btn-grid" title="Izgarayı Aç/Kapat"># Grid</button>
         <div class="toolbar-divider"></div>
+        
         <button id="btn-save" class="btn-blue" title="Projeyi Kaydet">💾 Kaydet</button>
         <button id="btn-load" class="btn-blue" title="Projeyi Aç">📂 Aç</button>
         <input type="file" id="file-input" class="hidden-input" accept=".json">
         <div class="toolbar-divider"></div>
+        
         <button id="btn-export" class="btn-green" title="DXF Olarak İndir">📐 DXF</button>
         <button id="btn-export-png" class="btn-orange" title="Ekran Görüntüsü Al">📷 PNG</button>
         <button id="btn-clear" class="btn-red" title="Her Şeyi Temizle">🗑️ Temizle</button>
-    </div>
-
-    <div id="search-toolbar" class="panel-glass">
-        <span style="font-size: 16px; margin-right: 5px;">🛰️</span>
+        
+        <div class="toolbar-divider"></div>
+        
+        <!-- Arama ve Uydu Yükleme Modülleri buraya entegre edildi -->
+        <span style="font-size: 16px; margin-right: 2px; margin-left: 5px;">🛰️</span>
         <input type="text" id="search-input" placeholder="Adres veya şehir ara (Örn: Bursa)">
         <button id="btn-search-map" class="btn-blue">Uydu Bul</button>
-        <div class="toolbar-divider"></div>
-        <button id="btn-add-image" title="Bilgisayardan Altlık Resim Ekle">🖼️ Ekle</button>
+        <button id="btn-add-image" title="Bilgisayardan Altlık Resim Ekle" style="margin-left: 5px;">🖼️ Altlık Ekle</button>
         <input type="file" id="image-input" class="hidden-input" accept="image/png, image/jpeg">
     </div>
 
+    <!-- Katman Paneli -->
     <div id="layer-panel" class="panel-glass">
         <div id="layer-header">
             <span>Katman Yöneticisi</span>
@@ -219,7 +233,7 @@
 
         let currentMode = 'LINE';
         let showGrid = true;
-        let isShiftPressed = false; // Ortho (Dik Çizim) kontrolü için
+        let isShiftPressed = false; 
 
         const layers = [
             { id: 'layer0', name: '0 (Varsayılan)', color: '#000000', visible: true },
@@ -257,7 +271,6 @@
         let redoStack = [];
 
         function saveState() {
-            // Nesnelerin derin kopyasını (deep copy) alıyoruz
             const state = JSON.stringify({
                 lines, polygons, circles, texts,
                 bgImageSrc: bgImage ? bgImage.src : null,
@@ -297,7 +310,9 @@
         layerHeader.addEventListener('click', () => {
             layerPanel.classList.toggle('collapsed');
             layerToggleIcon.innerText = layerPanel.classList.contains('collapsed') ? '◀' : '▼';
-            if(!layerPanel.classList.contains('collapsed')) { layerPanel.style.height = (layerHeader.offsetHeight + layerListDiv.offsetHeight + 10) + 'px'; } 
+            if(!layerPanel.classList.contains('collapsed')) { 
+                layerPanel.style.height = (layerHeader.offsetHeight + layerListDiv.offsetHeight) + 'px'; 
+            } 
             else { layerPanel.style.height = '42px'; }
         });
 
@@ -328,7 +343,7 @@
             } catch (err) { alert("Ağ bağlantısı hatası."); btnSearchMap.innerText = oldText; btnSearchMap.disabled = false; }
         }
 
-        // --- MATEMATİK & BULMA (VERTEX/NOKTA DAHİL) ---
+        // --- MATEMATİK & BULMA ---
         function calculateDistance(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
         function calculateArea(points) {
             let area = 0; for (let i = 0; i < points.length; i++) { let j = (i + 1) % points.length; area += points[i].x * points[j].y; area -= points[j].x * points[i].y; } return Math.abs(area / 2);
@@ -346,8 +361,6 @@
 
         function findEntityAt(worldX, worldY) {
             const tol = 10 / scale; 
-            
-            // 1. Önce SADECE KÖŞE NOKTALARINA (Vertex) bakalım ki, noktasal düzenleme yapılabilsin
             for (let i = 0; i < lines.length; i++) {
                 const layer = layers.find(l => l.id === lines[i].layerId); if (!layer || !layer.visible) continue;
                 if (Math.hypot(worldX - lines[i].x1, worldY - lines[i].y1) < tol) return { type: 'line', index: i, isVertex: true, vIndex: 1 };
@@ -361,8 +374,6 @@
                     }
                 }
             }
-            
-            // 2. Nokta bulunamadıysa Gövdelere/Kenarlara (Edge) bakalım (Tüm objeyi taşımak için)
             let best = null; let minDist = tol;
             lines.forEach((line, index) => {
                 const layer = layers.find(l => l.id === line.layerId); if (!layer || !layer.visible) return;
@@ -444,7 +455,9 @@
                     <span class="layer-color-box" style="background-color: ${layer.color}"></span><span>${layer.name}</span>
                 `; layerListDiv.appendChild(itemDiv);
             });
-            if(!layerPanel.classList.contains('collapsed')) { layerPanel.style.height = (42 + layers.length * 28 + 20) + 'px'; }
+            if(!layerPanel.classList.contains('collapsed')) { 
+                layerPanel.style.height = (layerHeader.offsetHeight + layerListDiv.offsetHeight) + 'px'; 
+            }
         }
         window.setActiveLayer = function(id) { activeLayerId = id; isDrawing = false; currentPolygonPoints = []; renderScene(); };
         window.toggleLayerVisibility = function(id) {
@@ -523,7 +536,6 @@
                 ctx.fillStyle = sel ? 'rgba(0, 255, 255, 0.4)' : layer.color + '30'; ctx.fill();
                 ctx.strokeStyle = sel ? '#00FFFF' : layer.color; ctx.lineWidth = (sel ? 4 : 2) * inverseScale; ctx.stroke();
                 
-                // Seçiliyse ve Vertex düzenlemesi yapılacaksa noktaları belirginleştir
                 if (sel) {
                     ctx.fillStyle = '#FF0000'; const vSize = 6 * inverseScale;
                     poly.points.forEach(p => { ctx.fillRect(p.x - vSize/2, p.y - vSize/2, vSize, vSize); });
@@ -550,7 +562,6 @@
                 ctx.beginPath(); ctx.strokeStyle = sel ? '#00FFFF' : layer.color; ctx.lineWidth = (sel ? 4 : 2) * inverseScale;
                 ctx.moveTo(line.x1, line.y1); ctx.lineTo(line.x2, line.y2); ctx.stroke();
                 
-                // Uç noktaları çiz
                 ctx.fillStyle = sel ? '#FF0000' : layer.color; const vSize = (sel ? 6 : 4) * inverseScale;
                 ctx.fillRect(line.x1 - vSize/2, line.y1 - vSize/2, vSize, vSize); ctx.fillRect(line.x2 - vSize/2, line.y2 - vSize/2, vSize, vSize);
                 
@@ -599,9 +610,9 @@
             zoomDisplay.innerText = `Zoom: %${Math.round(scale * 100)}`;
         }
 
-        // --- KLAVYE (SHIFT, SİL, KOPYALA) ---
+        // --- KLAVYE ---
         window.addEventListener('keydown', (e) => {
-            if (e.key === 'Shift') { isShiftPressed = true; if(isDrawing) { /* farenin olduğu yere göre güncelleyeceğiz */ } }
+            if (e.key === 'Shift') { isShiftPressed = true; }
             if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); performUndo(); return; }
             if (e.ctrlKey && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); performRedo(); return; }
             
@@ -630,7 +641,7 @@
             if (e.key === 'Shift') { isShiftPressed = false; }
         });
 
-        // --- FARE OLAYLARI (ORTHO ve NODE EDIT MANTIĞI) ---
+        // --- FARE OLAYLARI ---
         canvas.addEventListener('wheel', (e) => {
             e.preventDefault(); 
             const rect = canvas.getBoundingClientRect(); const mouseX = e.clientX - rect.left; const mouseY = e.clientY - rect.top;
@@ -648,7 +659,6 @@
             if (e.button === 0) {
                 const worldPos = getScreenToWorld(mouseX, mouseY);
                 
-                // Ortho (Dik Çizim) Hesaplaması
                 let activeX = currentSnapPoint ? currentSnapPoint.x : worldPos.x;
                 let activeY = currentSnapPoint ? currentSnapPoint.y : worldPos.y;
                 
@@ -669,7 +679,6 @@
                         if (!selectedEntity || selectedEntity.type !== clickedEntity.type || selectedEntity.index !== clickedEntity.index) {
                             selectedEntity = clickedEntity;
                         } else if (clickedEntity.isVertex) {
-                            // Zaten seçiliyse ve yeni tıklanan yer vertex ise güncelleyelim (Sadece o noktayı sürüklemek için)
                             selectedEntity = clickedEntity;
                         }
                         saveState(); 
@@ -709,7 +718,6 @@
             let activeX = currentSnapPoint ? currentSnapPoint.x : worldPos.x; 
             let activeY = currentSnapPoint ? currentSnapPoint.y : worldPos.y;
             
-            // Çizim Esnasında Ortho (Shift) Önizleme
             if (isDrawing && isShiftPressed) {
                 let refX = startX, refY = startY;
                 if (currentMode === 'POLYGON' && currentPolygonPoints.length > 0) {
@@ -723,10 +731,8 @@
             coordsDisplay.innerText = `X: ${activeX.toFixed(2)}, Y: ${activeY.toFixed(2)}`;
             snapDisplay.innerText = currentSnapPoint ? `[Yakalama: ${currentSnapPoint.type}]` : (isShiftPressed && isDrawing ? '[DİK MOD AKTİF]' : '');
 
-            // --- SÜRÜKLEME (NODE EDIT veya KOMPLE TAŞIMA) ---
             if (currentMode === 'SELECT' && isDraggingEntity && selectedEntity) {
                 if (selectedEntity.isVertex) {
-                    // SADECE NOKTAYI TAŞI (Node Editing)
                     if (selectedEntity.type === 'line') {
                         if (selectedEntity.vIndex === 1) { lines[selectedEntity.index].x1 = activeX; lines[selectedEntity.index].y1 = activeY; }
                         else { lines[selectedEntity.index].x2 = activeX; lines[selectedEntity.index].y2 = activeY; }
@@ -734,9 +740,7 @@
                         polygons[selectedEntity.index].points[selectedEntity.vIndex].x = activeX;
                         polygons[selectedEntity.index].points[selectedEntity.vIndex].y = activeY;
                     }
-                    // Yazı ve Dairelerde vertex edit (şimdilik direkt tüm objeyi taşır)
                 } else {
-                    // KOMPLE OBJEYİ TAŞI
                     const dx = activeX - lastDragX, dy = activeY - lastDragY;
                     if (dx !== 0 || dy !== 0) {
                         if (selectedEntity.type === 'line') { lines[selectedEntity.index].x1 += dx; lines[selectedEntity.index].y1 += dy; lines[selectedEntity.index].x2 += dx; lines[selectedEntity.index].y2 += dy; } 
@@ -778,7 +782,7 @@
             }
         });
         btnSave.addEventListener('click', () => {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ version: "5.0", lines, polygons, circles, texts, bgImageSrc: bgImage ? bgImage.src : null, bgImageRect: bgImage ? {x: bgImage.x, y: bgImage.y, width: bgImage.width, height: bgImage.height} : null }));
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ version: "6.0", lines, polygons, circles, texts, bgImageSrc: bgImage ? bgImage.src : null, bgImageRect: bgImage ? {x: bgImage.x, y: bgImage.y, width: bgImage.width, height: bgImage.height} : null }));
             const a = document.createElement('a'); a.href = dataStr; a.download = "Kisisel_MiniCAD.json"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
         btnLoad.addEventListener('click', () => fileInput.click());
@@ -791,7 +795,6 @@
             }; reader.readAsText(file);
         });
         
-        // DXF DIŞA AKTAR
         btnExport.addEventListener('click', () => {
             if (lines.length===0 && polygons.length===0 && circles.length===0 && texts.length===0) { alert("Vektör veri bulunamadı!"); return; }
             let dxf = "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n" + layers.length + "\n";
@@ -805,27 +808,12 @@
             const blob = new Blob([dxf], {type: 'text/plain'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'MiniCAD_Cikti.dxf'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
         });
 
-        // PNG (EKRAN GÖRÜNTÜSÜ) DIŞA AKTAR
         btnExportPng.addEventListener('click', () => {
-            // Arka planı transparan olmasın diye beyaz arka plan çizip tekrar render alalım
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = canvas.width;
-            tempCanvas.height = canvas.height;
+            const tempCanvas = document.createElement('canvas'); tempCanvas.width = canvas.width; tempCanvas.height = canvas.height;
             const tCtx = tempCanvas.getContext('2d');
-            
-            // Beyaz Arka Plan
-            tCtx.fillStyle = '#ffffff';
-            tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-            // Orijinal canvası üzerine çiz
-            tCtx.drawImage(canvas, 0, 0);
-
-            const dataURL = tempCanvas.toDataURL('image/png');
-            const a = document.createElement('a');
-            a.href = dataURL;
-            a.download = 'MiniCAD_Goruntu.png';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+            tCtx.fillStyle = '#ffffff'; tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height); tCtx.drawImage(canvas, 0, 0);
+            const a = document.createElement('a'); a.href = tempCanvas.toDataURL('image/png'); a.download = 'MiniCAD_Goruntu.png';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
 
         // Başlangıç

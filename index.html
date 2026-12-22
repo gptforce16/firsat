@@ -1,811 +1,183 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kişisel MiniCAD - Stabil ve Gerçek Koordinatlı Sürüm</title>
-    
-    <!-- Leaflet.js Harita Kütüphanesi -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #e5e5e5;
-            user-select: none;
-        }
-
-        /* Harita ve Çizim Katmanı */
-        #map {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            z-index: 1;
-        }
-        #cadCanvas {
-            position: absolute;
-            top: 0; left: 0;
-            display: block;
-            z-index: 2;
-            cursor: crosshair;
-        }
-        
-        /* UI Panel Stilleri */
-        .panel-glass {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-            border: 1px solid rgba(0,0,0,0.1);
-            z-index: 10;
-            position: absolute;
-        }
-
-        #top-toolbar {
-            top: 15px; left: 15px; right: 15px;
-            padding: 8px 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-        }
-
-        #left-toolbar {
-            top: 50%; left: 15px; transform: translateY(-50%);
-            padding: 8px; display: flex; flex-direction: column; gap: 8px;
-        }
-
-        .search-container { position: relative; display: flex; align-items: center; }
-        #search-input {
-            padding: 8px 12px; border: 1px solid #ccc; border-radius: 4px;
-            width: 250px; font-size: 13px; outline: none;
-        }
-        #search-input:focus { border-color: #0078D7; }
-        
-        #autocomplete-list {
-            position: absolute; top: 100%; left: 0; right: 0;
-            background: white; border: 1px solid #ccc; border-radius: 0 0 4px 4px;
-            max-height: 200px; overflow-y: auto; z-index: 1000; display: none;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .autocomplete-item {
-            padding: 8px 12px; font-size: 12px; cursor: pointer; border-bottom: 1px solid #eee;
-            color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .autocomplete-item:hover { background-color: #f0f8ff; }
-
-        .toolbar-divider { width: 1px; height: 24px; background-color: #ccc; margin: 0 5px; }
-        .toolbar-divider-h { height: 1px; width: 100%; background-color: #ccc; margin: 5px 0; }
-
-        button {
-            padding: 8px 12px; background-color: #f3f2f1; color: #333;
-            border: 1px solid transparent; border-radius: 4px; cursor: pointer;
-            font-weight: 600; font-size: 12px; transition: all 0.2s;
-            display: flex; align-items: center; justify-content: center;
-        }
-        button:hover { background-color: #e1dfdd; border-color: #ccc; }
-        button.active-tool { background-color: #0078D7; color: white; }
-        button.active-tool:hover { background-color: #005A9E; }
-        .btn-green { color: #107C10; } .btn-green:hover { background-color: #107C10; color: white; }
-        .btn-red { color: #D13438; } .btn-red:hover { background-color: #D13438; color: white; }
-        .btn-blue { color: #0078D7; } .btn-blue:hover { background-color: #0078D7; color: white; }
-
-        /* Sağ Taraf Katman Paneli */
-        #layer-panel {
-            top: 80px; right: 15px; width: 300px;
-            transition: height 0.3s ease; overflow: hidden; display: flex; flex-direction: column;
-        }
-        #layer-panel.collapsed { height: 42px !important; }
-        
-        #layer-header {
-            margin: 0; padding: 12px 15px; background-color: #f8f8f8; font-size: 14px;
-            border-bottom: 1px solid #eee; color: #333; display: flex;
-            justify-content: space-between; align-items: center; cursor: pointer; font-weight: bold;
-        }
-        #layer-header:hover { background-color: #f0f0f0; }
-        
-        #layer-list { 
-            padding: 10px; display: flex; flex-direction: column; gap: 8px; 
-            background: white; max-height: calc(100vh - 250px); overflow-y: auto;
-        }
-        .layer-item { 
-            display: flex; align-items: center; gap: 6px; font-size: 12px; color: #444; 
-            padding: 4px; border: 1px solid transparent; border-radius: 4px;
-        }
-        .layer-item:hover { background-color: #f9f9f9; border-color: #eee; }
-        
-        .layer-name-input { flex-grow: 1; border: none; font-size: 12px; outline: none; background: transparent; width: 100px; }
-        .layer-name-input:focus { border-bottom: 1px solid #0078D7; }
-        .layer-color-input { width: 22px; height: 22px; padding: 0; border: 1px solid #ccc; cursor: pointer; border-radius: 3px; }
-        .layer-weight-input { width: 35px; border: 1px solid #ccc; border-radius: 3px; padding: 3px; font-size: 11px; text-align: center; }
-        .btn-icon { background: transparent; padding: 2px 6px; color: #D13438; font-size: 14px; }
-        .btn-icon:hover { background: #fee; color: #A4262C; }
-        
-        #btn-add-layer { width: 100%; margin-top: 5px; background: #f0f8ff; color: #0078D7; border: 1px dashed #0078D7; }
-        #btn-add-layer:hover { background: #e1f0ff; }
-
-        input[type="radio"], input[type="checkbox"] { margin: 0; cursor: pointer; }
-
-        #status-bar {
-            position: absolute; bottom: 0; left: 0; right: 0; background: rgba(243, 242, 241, 0.9);
-            padding: 6px 15px; font-size: 12px; border-top: 1px solid #ccc; display: flex;
-            justify-content: space-between; z-index: 10; color: #333; font-weight: 500;
-        }
-        .status-group { display: flex; gap: 20px; }
-        .hidden-input { display: none; }
-    </style>
+<meta charset="UTF-8">
+<title>İsale Hattı Piezometre Hesabı</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  body{font-family:Arial,sans-serif;max-width:1000px;margin:20px auto;padding:0 15px;background:#f5f7fa}
+  .card{background:#fff;padding:20px;border-radius:10px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  label{display:block;margin-top:10px;font-weight:bold}
+  input,select,textarea{width:100%;padding:8px;margin-top:4px;box-sizing:border-box}
+  button{margin-top:15px;margin-right:10px;padding:10px 16px;background:#1565c0;color:#fff;border:0;border-radius:6px;cursor:pointer}
+  button.excel{background:#2e7d32}
+  table{width:100%;border-collapse:collapse;margin-top:15px;font-size:14px}
+  th,td{border:1px solid #ddd;padding:8px;text-align:center}
+  th{background:#1565c0;color:#fff}
+  .neg{color:red;font-weight:bold}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
-    <!-- Harita -->
-    <div id="map"></div>
-    <!-- Çizim -->
-    <canvas id="cadCanvas"></canvas>
+<h2>İsale Hattı Piezometre Hesabı</h2>
 
-    <!-- Sol Araçlar -->
-    <div id="left-toolbar" class="panel-glass">
-        <button id="btn-select" title="Seç / Taşı / Nokta Düzenle (S)">↖ Seç/Nokta</button>
-        <div class="toolbar-divider-h"></div>
-        <button id="btn-line" class="active-tool" title="Çizgi (Dik çizmek için Shift'e basılı tut)">📏 Çizgi</button>
-        <button id="btn-polygon" title="Çokgen/Parsel (Dik çizmek için Shift'e basılı tut)">⬟ Çokgen</button>
-        <button id="btn-circle" title="Daire">⭕ Daire</button>
-        <button id="btn-text" title="Yazı/Etiket">T Yazı</button>
+<div class="card">
+  <div class="grid">
+    <div>
+      <label>Başlangıç Su Kotu (m)</label>
+      <input id="basKot" type="number" step="0.01" value="650">
+      <label>Debi Q (lt/sn)</label>
+      <input id="debi" type="number" step="0.01" value="50">
     </div>
-
-    <!-- Üst Araçlar -->
-    <div id="top-toolbar" class="panel-glass">
-        <button id="btn-undo" title="Geri Al (Ctrl+Z)">↩</button>
-        <button id="btn-redo" title="İleri Al (Ctrl+Y)">↪</button>
-        <div class="toolbar-divider"></div>
-        
-        <button id="btn-save" class="btn-blue" title="Projeyi Kaydet (.json)">💾 Kaydet</button>
-        <button id="btn-load" class="btn-blue" title="Projeyi Aç">📂 Aç</button>
-        <input type="file" id="file-input" class="hidden-input" accept=".json">
-        <div class="toolbar-divider"></div>
-        
-        <button id="btn-export" class="btn-green" title="DXF İndir">📐 DXF</button>
-        <button id="btn-clear" class="btn-red" title="Çizimleri Temizle">🗑️ Temizle</button>
-        
-        <div class="toolbar-divider"></div>
-        
-        <span style="font-size: 16px; margin-right: 2px; margin-left: 5px;">🛰️</span>
-        <div class="search-container">
-            <input type="text" id="search-input" placeholder="Adres veya şehir yazın...">
-            <div id="autocomplete-list"></div>
-        </div>
+    <div>
+      <label>Hesap Yöntemi</label>
+      <select id="yontem">
+        <option value="hw">Hazen-Williams</option>
+        <option value="dw">Darcy-Weisbach</option>
+      </select>
+      <label>Yerel Kayıp Oranı (%)</label>
+      <input id="yerel" type="number" step="1" value="10">
+      <label>Su Sıcaklığı (°C) - Darcy için</label>
+      <input id="sicaklik" type="number" step="1" value="15">
     </div>
+  </div>
+</div>
 
-    <!-- Katman Yöneticisi -->
-    <div id="layer-panel" class="panel-glass">
-        <div id="layer-header">
-            <span>Katman Yöneticisi</span>
-            <span id="layer-toggle-icon">▼</span>
-        </div>
-        <div id="layer-list"></div>
-        <div style="padding: 0 10px 10px 10px; background: white;">
-            <button id="btn-add-layer">+ Yeni Katman Ekle</button>
-        </div>
-    </div>
+<div class="card">
+  <h3>1) Hat Parçaları</h3>
+  <p>Her satır: <b>Başlangıç (m) , Bitiş (m) , Çap (mm) , C / Pürüzlülük ε (mm)</b></p>
+  <textarea id="parcalar" rows="4">0, 1000, 300, 130
+1000, 2000, 250, 130
+2000, 2500, 200, 130</textarea>
+</div>
 
-    <!-- Durum Çubuğu -->
-    <div id="status-bar">
-        <span id="mode-display">Mod: Çizgi (Başlamak için sol tık, Haritayı Kaydırmak için ORTA TUŞA BASILI TUT)</span>
-        <div class="status-group">
-            <span id="snap-display" style="color: #0078D7; font-weight: bold;"></span>
-            <span id="zoom-display">Zoom: Seviye 15</span>
-            <span id="coords-display">Enlem: 0.00, Boylam: 0.00</span>
-        </div>
-    </div>
+<div class="card">
+  <h3>2) Arazi Noktaları</h3>
+  <p>Her satır: <b>Mesafe (m) , Arazi Kotu (m)</b></p>
+  <textarea id="noktalar" rows="8">0, 640
+500, 635
+1000, 642
+1500, 630
+2000, 625
+2500, 620</textarea>
+  <button onclick="hesapla()">Hesapla ve Grafiği Çiz</button>
+  <button class="excel" onclick="excelAktar()">Excel'e Aktar</button>
+</div>
 
-    <script>
-        // --- 1. HARİTA (LEAFLET) KURULUMU ---
-        const map = L.map('map', {
-            zoomControl: false, 
-            attributionControl: false,
-            dragging: false, // Orta tuşla biz kaydıracağız
-            scrollWheelZoom: false, // Tekerleği biz yöneteceğiz
-            doubleClickZoom: false
-        }).setView([40.2031, 28.9868], 15); // Varsayılan: Bursa
+<div class="card" id="ozet"></div>
+<div class="card"><canvas id="grafik" height="120"></canvas></div>
+<div class="card" id="sonuc"></div>
 
-        L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-            maxZoom: 22, opacity: 1.0
-        }).addTo(map);
+<script>
+let chart;
+let sonParcalar = [];
+let sonNoktalar = [];
 
-        // --- 2. CANVAS ---
-        const canvas = document.getElementById('cadCanvas');
-        const ctx = canvas.getContext('2d');
-        const coordsDisplay = document.getElementById('coords-display');
-        const modeDisplay = document.getElementById('mode-display');
-        const zoomDisplay = document.getElementById('zoom-display');
-        const snapDisplay = document.getElementById('snap-display');
-        
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            renderScene();
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
+function viskozite(T){
+  return 1.78e-6 / (1 + 0.0337*T + 0.000221*T*T);
+}
 
-        // --- 3. VERİ MODELİ (Enlem/Boylam - LatLng) ---
-        let currentMode = 'LINE';
-        let isShiftPressed = false; 
+function hidrolikEgim(Q, D, param, yontem, T){
+  if(yontem === 'hw'){
+    return 10.67 * Math.pow(Q,1.852) / (Math.pow(param,1.852) * Math.pow(D,4.87));
+  } else {
+    const eps = param / 1000;
+    const V = Q / (Math.PI*D*D/4);
+    const Re = V * D / viskozite(T);
+    const f = Math.pow(-1.8 * Math.log10(Math.pow((eps/D)/3.7,1.11) + 6.9/Re), -2);
+    return f * (1/D) * (V*V) / (2*9.81);
+  }
+}
 
-        let layers = [ { id: 'layer0', name: '0 (Varsayılan)', color: '#FF0000', weight: 2, visible: true } ];
-        let activeLayerId = 'layer0';
-        let layerCounter = 1;
+function hesapla(){
+  const basKot = parseFloat(document.getElementById('basKot').value);
+  const Q = parseFloat(document.getElementById('debi').value)/1000;
+  const yontem = document.getElementById('yontem').value;
+  const yerel = parseFloat(document.getElementById('yerel').value)/100;
+  const T = parseFloat(document.getElementById('sicaklik').value);
 
-        let lines = [];    
-        let polygons = []; 
-        let circles = [];  
-        let texts = [];    
-        
-        let isDrawing = false;
-        let startLatLng = null;
-        let currentPolygonPoints = [];
-        let currentLatLng = null; 
+  const parcalar = document.getElementById('parcalar').value.trim().split('\n').map(s=>{
+    const [b1,b2,cap,param] = s.split(',').map(x=>parseFloat(x.trim()));
+    const D = cap/1000;
+    const J = hidrolikEgim(Q,D,param,yontem,T) * (1+yerel);
+    const V = Q/(Math.PI*D*D/4);
+    return {b1,b2,cap,param,D,J,V};
+  }).filter(p=>!isNaN(p.b1));
 
-        // Seçim ve Pan Değişkenleri
-        let selectedEntity = null; 
-        let isDraggingEntity = false;
-        let lastDragPixel = null;
-        
-        let isPanning = false;
-        let panStartPixel = null;
-        let currentSnapLatLng = null; 
+  function toplamKayip(mesafe){
+    let kayip = 0;
+    for(const p of parcalar){
+      if(mesafe <= p.b1) break;
+      const uzunluk = Math.min(mesafe, p.b2) - p.b1;
+      if(uzunluk > 0) kayip += p.J * uzunluk;
+    }
+    return kayip;
+  }
 
-        // --- 4. UNDO / REDO ---
-        let undoStack = [];
-        let redoStack = [];
+  let ozet = `<h3>Hat Parçaları Özeti</h3><table><tr><th>Aralık (m)</th><th>Çap (mm)</th><th>Hız (m/sn)</th><th>J (m/km)</th><th>Parça Kaybı (m)</th></tr>`;
+  parcalar.forEach(p=>{
+    ozet += `<tr><td>${p.b1} - ${p.b2}</td><td>${p.cap}</td><td>${p.V.toFixed(2)}</td><td>${(p.J*1000).toFixed(2)}</td><td>${(p.J*(p.b2-p.b1)).toFixed(2)}</td></tr>`;
+  });
+  ozet += `</table>`;
+  document.getElementById('ozet').innerHTML = ozet;
 
-        function saveState() {
-            const state = JSON.stringify({ layers, lines, polygons, circles, texts, layerCounter });
-            undoStack.push(state);
-            if (undoStack.length > 30) undoStack.shift(); 
-            redoStack = []; 
-        }
+  const noktalar = document.getElementById('noktalar').value.trim().split('\n').map(s=>{
+    const [mesafe, arazi] = s.split(',').map(x=>parseFloat(x.trim()));
+    const kayip = toplamKayip(mesafe);
+    const piezo = basKot - kayip;
+    return {mesafe, arazi, kayip, piezo, basinc: piezo-arazi};
+  }).filter(n=>!isNaN(n.mesafe));
 
-        function restoreState(stateJSON) {
-            const state = JSON.parse(stateJSON);
-            layers = state.layers || layers;
-            lines = state.lines || []; polygons = state.polygons || []; circles = state.circles || []; texts = state.texts || [];
-            layerCounter = state.layerCounter || layerCounter;
-            
-            if (!layers.find(l => l.id === activeLayerId)) activeLayerId = 'layer0';
-            
-            selectedEntity = null; isDrawing = false;
-            renderLayerUI(); renderScene();
-        }
+  sonParcalar = parcalar;
+  sonNoktalar = noktalar;
 
-        document.getElementById('btn-undo').addEventListener('click', () => {
-            if (undoStack.length > 0) {
-                redoStack.push(JSON.stringify({ layers, lines, polygons, circles, texts, layerCounter }));
-                restoreState(undoStack.pop());
-            }
-        });
-        document.getElementById('btn-redo').addEventListener('click', () => {
-            if (redoStack.length > 0) {
-                undoStack.push(JSON.stringify({ layers, lines, polygons, circles, texts, layerCounter }));
-                restoreState(redoStack.pop());
-            }
-        });
+  let html = `<h3>Nokta Hesapları</h3><table><tr><th>Mesafe (m)</th><th>Arazi (m)</th><th>Kayıp (m)</th><th>Piezometre (m)</th><th>Basınç (mSS)</th><th>Basınç (bar)</th></tr>`;
+  noktalar.forEach(n=>{
+    html += `<tr><td>${n.mesafe}</td><td>${n.arazi.toFixed(2)}</td><td>${n.kayip.toFixed(2)}</td><td>${n.piezo.toFixed(2)}</td><td class="${n.basinc<0?'neg':''}">${n.basinc.toFixed(2)}</td><td>${(n.basinc/10).toFixed(2)}</td></tr>`;
+  });
+  html += `</table>`;
+  document.getElementById('sonuc').innerHTML = html;
 
-        // --- 5. KATMAN YÖNETİCİSİ ---
-        const layerPanel = document.getElementById('layer-panel');
-        document.getElementById('layer-header').addEventListener('click', () => {
-            layerPanel.classList.toggle('collapsed');
-            document.getElementById('layer-toggle-icon').innerText = layerPanel.classList.contains('collapsed') ? '◀' : '▼';
-            if(!layerPanel.classList.contains('collapsed')) { 
-                layerPanel.style.height = (document.getElementById('layer-header').offsetHeight + document.getElementById('layer-list').parentElement.offsetHeight + 40) + 'px'; 
-            } else { layerPanel.style.height = '42px'; }
-        });
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById('grafik'), {
+    type:'line',
+    data:{
+      labels: noktalar.map(n=>n.mesafe),
+      datasets:[
+        {label:'Piezometre Hattı (m)', data:noktalar.map(n=>n.piezo), borderColor:'#1565c0', backgroundColor:'#1565c0', tension:0},
+        {label:'Arazi Kotu (m)', data:noktalar.map(n=>n.arazi), borderColor:'#6d4c41', backgroundColor:'#a1887f', fill:true, tension:0}
+      ]
+    },
+    options:{responsive:true,scales:{x:{title:{display:true,text:'Mesafe (m)'}},y:{title:{display:true,text:'Kot (m)'}}}}
+  });
+}
 
-        document.getElementById('btn-add-layer').addEventListener('click', () => {
-            saveState();
-            const newId = 'layer' + layerCounter++;
-            layers.push({ id: newId, name: `Katman ${layerCounter-1}`, color: '#0078D7', weight: 2, visible: true });
-            activeLayerId = newId;
-            renderLayerUI(); renderScene();
-        });
+function excelAktar(){
+  hesapla(); // en güncel veriyi al
 
-        window.updateLayerProp = function(id, prop, value) {
-            const layer = layers.find(l => l.id === id);
-            if (layer) { layer[prop] = value; renderScene(); }
-        };
+  const wb = XLSX.utils.book_new();
 
-        window.deleteLayer = function(id) {
-            if (id === 'layer0') { alert("Varsayılan katman silinemez!"); return; }
-            if(confirm("Bu katmanı ve içindeki çizimleri silmek istediğinize emin misiniz?")) {
-                saveState();
-                layers = layers.filter(l => l.id !== id);
-                lines = lines.filter(l => l.layerId !== id); polygons = polygons.filter(p => p.layerId !== id);
-                circles = circles.filter(c => c.layerId !== id); texts = texts.filter(t => t.layerId !== id);
-                if (activeLayerId === id) activeLayerId = 'layer0';
-                selectedEntity = null;
-                renderLayerUI(); renderScene();
-            }
-        };
+  const parcaVeri = [
+    ["Başlangıç (m)","Bitiş (m)","Çap (mm)","C / ε (mm)","Hız (m/sn)","J (m/km)","Parça Kaybı (m)"],
+    ...sonParcalar.map(p=>[p.b1,p.b2,p.cap,p.param,+p.V.toFixed(2),+(p.J*1000).toFixed(2),+(p.J*(p.b2-p.b1)).toFixed(2)])
+  ];
+  const ws1 = XLSX.utils.aoa_to_sheet(parcaVeri);
+  XLSX.utils.book_append_sheet(wb, ws1, "Hat Parcalari");
 
-        function renderLayerUI() {
-            const list = document.getElementById('layer-list');
-            list.innerHTML = '';
-            layers.forEach(layer => {
-                const div = document.createElement('div'); div.className = 'layer-item';
-                div.innerHTML = `
-                    <input type="radio" name="activeLayer" title="Aktif Yap" ${layer.id === activeLayerId ? 'checked' : ''} onchange="activeLayerId='${layer.id}'; renderScene();">
-                    <input type="checkbox" title="Göster/Gizle" ${layer.visible ? 'checked' : ''} onchange="updateLayerProp('${layer.id}', 'visible', this.checked)">
-                    <input type="color" class="layer-color-input" title="Renk" value="${layer.color}" onchange="updateLayerProp('${layer.id}', 'color', this.value)">
-                    <input type="text" class="layer-name-input" value="${layer.name}" onchange="updateLayerProp('${layer.id}', 'name', this.value)">
-                    <input type="number" class="layer-weight-input" title="Kalınlık" value="${layer.weight}" min="1" max="10" onchange="updateLayerProp('${layer.id}', 'weight', parseInt(this.value))">
-                    <button class="btn-icon" title="Sil" onclick="deleteLayer('${layer.id}')">🗑️</button>
-                `; list.appendChild(div);
-            });
-            if(!layerPanel.classList.contains('collapsed')) { 
-                layerPanel.style.height = (document.getElementById('layer-header').offsetHeight + list.parentElement.offsetHeight + 10) + 'px'; 
-            }
-        }
+  const noktaVeri = [
+    ["Mesafe (m)","Arazi Kotu (m)","Yük Kaybı (m)","Piezometre Kotu (m)","Basınç (mSS)","Basınç (bar)"],
+    ...sonNoktalar.map(n=>[n.mesafe,+n.arazi.toFixed(2),+n.kayip.toFixed(2),+n.piezo.toFixed(2),+n.basinc.toFixed(2),+(n.basinc/10).toFixed(2)])
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(noktaVeri);
+  XLSX.utils.book_append_sheet(wb, ws2, "Piezometre Hesabi");
 
-        // --- 6. ADRES ARAMA (Google Haritalar Tarzı) ---
-        const searchInput = document.getElementById('search-input');
-        const autocompleteList = document.getElementById('autocomplete-list');
-        let searchTimeout = null;
+  XLSX.writeFile(wb, "piezometre-hesabi.xlsx");
+}
 
-        searchInput.addEventListener('input', (e) => {
-            const query = e.target.value.trim();
-            if (query.length < 3) { autocompleteList.style.display = 'none'; return; }
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(async () => {
-                try {
-                    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=5`);
-                    const data = await res.json();
-                    autocompleteList.innerHTML = '';
-                    if (data.length > 0) {
-                        data.forEach(item => {
-                            const div = document.createElement('div'); div.className = 'autocomplete-item'; div.innerText = item.display_name;
-                            div.onclick = () => {
-                                map.flyTo([item.lat, item.lon], 18, { animate: true, duration: 1.5 });
-                                searchInput.value = item.display_name;
-                                autocompleteList.style.display = 'none';
-                            };
-                            autocompleteList.appendChild(div);
-                        });
-                        autocompleteList.style.display = 'block';
-                    } else { autocompleteList.style.display = 'none'; }
-                } catch (err) { autocompleteList.style.display = 'none'; }
-            }, 500);
-        });
-        document.addEventListener('click', (e) => { if (!searchInput.contains(e.target) && !autocompleteList.contains(e.target)) autocompleteList.style.display = 'none'; });
-
-        // --- 7. MATEMATİK ve PİKSEL DÖNÜŞÜMLERİ ---
-        function calculateRealDistance(ll1, ll2) { return map.distance(ll1, ll2); }
-        function calculateRealArea(latlngs) {
-            let area = 0; const R = 6378137;
-            for (let i = 0; i < latlngs.length; i++) {
-                let p1 = latlngs[i], p2 = latlngs[(i + 1) % latlngs.length];
-                area += (p2.lng - p1.lng) * Math.PI/180 * (2 + Math.sin(p1.lat * Math.PI/180) + Math.sin(p2.lat * Math.PI/180));
-            }
-            return Math.abs(area * R * R / 2.0);
-        }
-        function calculateCentroid(latlngs) {
-            let lat = 0, lng = 0; for (const p of latlngs) { lat += p.lat; lng += p.lng; }
-            return L.latLng(lat / latlngs.length, lng / latlngs.length);
-        }
-        function pointToLineDistPx(px, py, x1, y1, x2, y2) {
-            const A = px - x1, B = py - y1, C = x2 - x1, D = y2 - y1;
-            const dot = A * C + B * D, len_sq = C * C + D * D;
-            let param = -1; if (len_sq !== 0) param = dot / len_sq;
-            let xx, yy; if (param < 0) { xx = x1; yy = y1; } else if (param > 1) { xx = x2; yy = y2; } else { xx = x1 + param * C; yy = y1 + param * D; }
-            return Math.hypot(px - xx, py - yy);
-        }
-
-        // Tıklanan Yerdeki Objeyi Bulma (EKRAN PİKSELLERİ İLE KUSURSUZ ÇALIŞIR)
-        function findEntityAtPx(screenPt) {
-            const tol = 12; 
-            
-            // 1. Köşeler (Vertex) - Nokta Düzenleme için
-            for (let i = 0; i < lines.length; i++) {
-                const layer = layers.find(l => l.id === lines[i].layerId); if (!layer || !layer.visible) continue;
-                let p1 = map.latLngToContainerPoint([lines[i].lat1, lines[i].lng1]); let p2 = map.latLngToContainerPoint([lines[i].lat2, lines[i].lng2]);
-                if (Math.hypot(screenPt.x - p1.x, screenPt.y - p1.y) < tol) return { type: 'line', index: i, isVertex: true, vIndex: 1 };
-                if (Math.hypot(screenPt.x - p2.x, screenPt.y - p2.y) < tol) return { type: 'line', index: i, isVertex: true, vIndex: 2 };
-            }
-            for (let i = 0; i < polygons.length; i++) {
-                const layer = layers.find(l => l.id === polygons[i].layerId); if (!layer || !layer.visible) continue;
-                for (let j = 0; j < polygons[i].points.length; j++) {
-                    let p = map.latLngToContainerPoint(polygons[i].points[j]);
-                    if (Math.hypot(screenPt.x - p.x, screenPt.y - p.y) < tol) return { type: 'polygon', index: i, isVertex: true, vIndex: j };
-                }
-            }
-            
-            // 2. Gövdeler
-            let best = null; let minDist = tol;
-            lines.forEach((line, index) => {
-                const layer = layers.find(l => l.id === line.layerId); if (!layer || !layer.visible) return;
-                let p1 = map.latLngToContainerPoint([line.lat1, line.lng1]), p2 = map.latLngToContainerPoint([line.lat2, line.lng2]);
-                const dist = pointToLineDistPx(screenPt.x, screenPt.y, p1.x, p1.y, p2.x, p2.y);
-                if (dist < minDist) { minDist = dist; best = { type: 'line', index: index, isVertex: false }; }
-            });
-            polygons.forEach((poly, index) => {
-                const layer = layers.find(l => l.id === poly.layerId); if (!layer || !layer.visible) return;
-                for (let i = 0; i < poly.points.length; i++) {
-                    let p1 = map.latLngToContainerPoint(poly.points[i]); let p2 = map.latLngToContainerPoint(poly.points[(i + 1) % poly.points.length]);
-                    const dist = pointToLineDistPx(screenPt.x, screenPt.y, p1.x, p1.y, p2.x, p2.y);
-                    if (dist < minDist) { minDist = dist; best = { type: 'polygon', index: index, isVertex: false }; }
-                }
-            });
-            circles.forEach((circle, index) => {
-                const layer = layers.find(l => l.id === circle.layerId); if (!layer || !layer.visible) return;
-                const cPx = map.latLngToContainerPoint([circle.lat, circle.lng]);
-                const edgeLL = L.latLng(circle.lat, circle.lng + (circle.radius / (111320 * Math.cos(circle.lat * Math.PI / 180))));
-                const rPx = Math.abs(map.latLngToContainerPoint(edgeLL).x - cPx.x);
-                if (Math.abs(Math.hypot(screenPt.x - cPx.x, screenPt.y - cPx.y) - rPx) < minDist) { minDist = Math.abs(Math.hypot(screenPt.x - cPx.x, screenPt.y - cPx.y) - rPx); best = { type: 'circle', index: index, isVertex: false }; }
-            });
-            texts.forEach((text, index) => {
-                const layer = layers.find(l => l.id === text.layerId); if (!layer || !layer.visible) return;
-                const p = map.latLngToContainerPoint([text.lat, text.lng]);
-                if (Math.hypot(screenPt.x - p.x, screenPt.y - p.y) < minDist * 2) { minDist = Math.hypot(screenPt.x - p.x, screenPt.y - p.y); best = { type: 'text', index: index, isVertex: false }; }
-            });
-            return best;
-        }
-
-        // Nokta Yakalama (Snap) - Piksel üzerinden hesaplanır
-        function findSnapPoint(screenPt) {
-            const tol = 15; let bestLatLng = null; let minDistance = tol;
-            const checkPoint = (latlng, type) => {
-                const p = map.latLngToContainerPoint(latlng);
-                const d = Math.hypot(screenPt.x - p.x, screenPt.y - p.y);
-                if (d < minDistance) { minDistance = d; bestLatLng = { latlng, type }; }
-            };
-            lines.forEach(line => {
-                const layer = layers.find(l => l.id === line.layerId); if (!layer || !layer.visible) return;
-                checkPoint(L.latLng(line.lat1, line.lng1), 'Uç Nokta'); checkPoint(L.latLng(line.lat2, line.lng2), 'Uç Nokta');
-            });
-            polygons.forEach(poly => {
-                const layer = layers.find(l => l.id === poly.layerId); if (!layer || !layer.visible) return;
-                poly.points.forEach(p => checkPoint(p, 'Köşe'));
-            });
-            circles.forEach(circle => {
-                const layer = layers.find(l => l.id === circle.layerId); if (!layer || !layer.visible) return;
-                checkPoint(L.latLng(circle.lat, circle.lng), 'Merkez');
-            });
-            return bestLatLng;
-        }
-
-        // --- ARAÇ SEÇİMİ ---
-        function setMode(mode) {
-            currentMode = mode; isDrawing = false; currentPolygonPoints = [];
-            if (mode !== 'SELECT') { selectedEntity = null; isDraggingEntity = false; }
-            ['btn-line', 'btn-polygon', 'btn-circle', 'btn-text', 'btn-select'].forEach(id => document.getElementById(id).classList.remove('active-tool'));
-            
-            const btn = document.getElementById(mode === 'SELECT' ? 'btn-select' : 'btn-' + mode.toLowerCase());
-            btn.classList.add('active-tool');
-            
-            canvas.style.cursor = mode === 'SELECT' ? 'pointer' : (mode === 'TEXT' ? 'text' : 'crosshair');
-            renderScene();
-        }
-        document.getElementById('btn-line').addEventListener('click', () => setMode('LINE'));
-        document.getElementById('btn-polygon').addEventListener('click', () => setMode('POLYGON'));
-        document.getElementById('btn-circle').addEventListener('click', () => setMode('CIRCLE'));
-        document.getElementById('btn-text').addEventListener('click', () => setMode('TEXT'));
-        document.getElementById('btn-select').addEventListener('click', () => setMode('SELECT'));
-
-        // --- ANA ÇİZİM MOTORU ---
-        // Harita her hareket ettiğinde canvası temizle ve yeniden çiz!
-        map.on('move', renderScene);
-        map.on('zoom', renderScene);
-
-        function renderScene() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            zoomDisplay.innerText = `Zoom: Seviye ${map.getZoom()}`;
-            const isSel = (type, index) => selectedEntity && selectedEntity.type === type && selectedEntity.index === index;
-
-            polygons.forEach((poly, index) => {
-                const layer = layers.find(l => l.id === poly.layerId); if (!layer || !layer.visible) return;
-                const sel = isSel('polygon', index);
-                
-                ctx.beginPath();
-                poly.points.forEach((latlng, i) => {
-                    const p = map.latLngToContainerPoint(latlng);
-                    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = sel ? 'rgba(0, 255, 255, 0.4)' : layer.color + '40'; ctx.fill();
-                ctx.strokeStyle = sel ? '#00FFFF' : layer.color; ctx.lineWidth = sel ? layer.weight + 2 : layer.weight; ctx.stroke();
-                
-                if (sel) {
-                    ctx.fillStyle = '#FF0000';
-                    poly.points.forEach(latlng => { const p = map.latLngToContainerPoint(latlng); ctx.fillRect(p.x-3, p.y-3, 6, 6); });
-                }
-
-                const area = calculateRealArea(poly.points); const centerPx = map.latLngToContainerPoint(calculateCentroid(poly.points));
-                ctx.fillStyle = sel ? '#00FFFF' : '#FFFFFF'; ctx.font = `bold 14px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-                ctx.shadowColor = "black"; ctx.shadowBlur = 4; ctx.fillText(`${area.toFixed(2)} m²`, centerPx.x, centerPx.y); ctx.shadowBlur = 0;
-            });
-
-            circles.forEach((circle, index) => {
-                const layer = layers.find(l => l.id === circle.layerId); if (!layer || !layer.visible) return;
-                const sel = isSel('circle', index);
-                const cPx = map.latLngToContainerPoint([circle.lat, circle.lng]);
-                const edgeLL = L.latLng(circle.lat, circle.lng + (circle.radius / (111320 * Math.cos(circle.lat * Math.PI / 180))));
-                const rPx = Math.abs(map.latLngToContainerPoint(edgeLL).x - cPx.x);
-
-                ctx.beginPath(); ctx.arc(cPx.x, cPx.y, rPx, 0, 2 * Math.PI);
-                ctx.fillStyle = sel ? 'rgba(0, 255, 255, 0.3)' : 'transparent'; ctx.fill();
-                ctx.strokeStyle = sel ? '#00FFFF' : layer.color; ctx.lineWidth = sel ? layer.weight + 2 : layer.weight; ctx.stroke();
-                
-                ctx.fillStyle = sel ? '#00FFFF' : layer.color; ctx.fillRect(cPx.x-2, cPx.y-2, 4, 4);
-                ctx.fillStyle = '#FFFFFF'; ctx.font = `12px Arial`; ctx.textAlign = "center";
-                ctx.shadowColor = "black"; ctx.shadowBlur = 4; ctx.fillText(`R: ${circle.radius.toFixed(2)}m`, cPx.x, cPx.y - 10); ctx.shadowBlur = 0;
-            });
-
-            lines.forEach((line, index) => {
-                const layer = layers.find(l => l.id === line.layerId); if (!layer || !layer.visible) return;
-                const sel = isSel('line', index);
-                const p1 = map.latLngToContainerPoint([line.lat1, line.lng1]); const p2 = map.latLngToContainerPoint([line.lat2, line.lng2]);
-
-                ctx.beginPath(); ctx.strokeStyle = sel ? '#00FFFF' : layer.color; ctx.lineWidth = sel ? layer.weight + 2 : layer.weight;
-                ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-                
-                ctx.fillStyle = sel ? '#FF0000' : layer.color; ctx.fillRect(p1.x-3, p1.y-3, 6, 6); ctx.fillRect(p2.x-3, p2.y-3, 6, 6);
-                
-                const length = calculateRealDistance(L.latLng(line.lat1, line.lng1), L.latLng(line.lat2, line.lng2));
-                const midX = (p1.x + p2.x) / 2, midY = (p1.y + p2.y) / 2;
-                ctx.save(); ctx.translate(midX, midY);
-                let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x); if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI; 
-                ctx.rotate(angle); ctx.fillStyle = '#FFFFFF'; ctx.font = `bold 12px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; 
-                ctx.shadowColor = "black"; ctx.shadowBlur = 4; ctx.fillText(`${length.toFixed(2)}m`, 0, -4); ctx.restore();
-            });
-
-            texts.forEach((txt, index) => {
-                const layer = layers.find(l => l.id === txt.layerId); if (!layer || !layer.visible) return;
-                const sel = isSel('text', index);
-                const p = map.latLngToContainerPoint([txt.lat, txt.lng]);
-                ctx.fillStyle = sel ? '#00FFFF' : layer.color; ctx.fillRect(p.x-2, p.y-2, 4, 4);
-                ctx.font = `bold 20px Arial`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-                ctx.shadowColor = "black"; ctx.shadowBlur = 5; ctx.fillText(txt.text, p.x + 8, p.y); ctx.shadowBlur = 0;
-            });
-
-            if (isDrawing && currentLatLng) {
-                const layer = layers.find(l => l.id === activeLayerId);
-                ctx.strokeStyle = layer ? layer.color : '#000'; ctx.lineWidth = layer ? layer.weight : 2;
-                const cPx = map.latLngToContainerPoint(currentLatLng);
-                const sPx = startLatLng ? map.latLngToContainerPoint(startLatLng) : null;
-
-                if (currentMode === 'LINE' && sPx) {
-                    ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.moveTo(sPx.x, sPx.y); ctx.lineTo(cPx.x, cPx.y); ctx.stroke(); ctx.setLineDash([]); 
-                    const len = calculateRealDistance(startLatLng, currentLatLng);
-                    ctx.fillStyle = '#FF0000'; ctx.font = `bold 14px Arial`; ctx.textAlign = "left"; ctx.shadowColor="white"; ctx.shadowBlur=3; ctx.fillText(`${len.toFixed(2)}m`, cPx.x + 10, cPx.y - 10); ctx.shadowBlur=0;
-                } 
-                else if (currentMode === 'POLYGON' && currentPolygonPoints.length > 0) {
-                    ctx.beginPath(); ctx.moveTo(map.latLngToContainerPoint(currentPolygonPoints[0]).x, map.latLngToContainerPoint(currentPolygonPoints[0]).y);
-                    for (let i = 1; i < currentPolygonPoints.length; i++) { const p = map.latLngToContainerPoint(currentPolygonPoints[i]); ctx.lineTo(p.x, p.y); }
-                    ctx.stroke();
-                    const lPx = map.latLngToContainerPoint(currentPolygonPoints[currentPolygonPoints.length - 1]);
-                    ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.moveTo(lPx.x, lPx.y); ctx.lineTo(cPx.x, cPx.y); ctx.stroke(); ctx.setLineDash([]);
-                }
-                else if (currentMode === 'CIRCLE' && sPx) {
-                    const r = calculateRealDistance(startLatLng, currentLatLng);
-                    const rPx = Math.abs(cPx.x - sPx.x) || Math.abs(cPx.y - sPx.y);
-                    ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.arc(sPx.x, sPx.y, rPx, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
-                    ctx.fillStyle = '#FF0000'; ctx.font = `bold 14px Arial`; ctx.textAlign = "left"; ctx.shadowColor="white"; ctx.shadowBlur=3; ctx.fillText(`R: ${r.toFixed(2)}m`, cPx.x, cPx.y); ctx.shadowBlur=0;
-                }
-            }
-
-            if (currentSnapLatLng && !isDraggingEntity) {
-                const p = map.latLngToContainerPoint(currentSnapLatLng.latlng);
-                ctx.beginPath(); ctx.strokeStyle = '#FF8C00'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 6, p.y - 6, 12, 12);
-            }
-        }
-
-        // --- KLAVYE OLAYLARI ---
-        window.addEventListener('keydown', (e) => {
-            if (e.key === 'Shift') isShiftPressed = true;
-            if (selectedEntity !== null && !isDraggingEntity) {
-                if (e.key === 'Delete' || e.key === 'Backspace') {
-                    saveState();
-                    if (selectedEntity.type === 'line') lines.splice(selectedEntity.index, 1);
-                    else if (selectedEntity.type === 'polygon') polygons.splice(selectedEntity.index, 1);
-                    else if (selectedEntity.type === 'circle') circles.splice(selectedEntity.index, 1);
-                    else if (selectedEntity.type === 'text') texts.splice(selectedEntity.index, 1);
-                    selectedEntity = null; renderScene();
-                }
-                if (e.key === 'c' || e.key === 'C') {
-                    saveState(); 
-                    // Piksel olarak 30 piksel sağ aşağı kopyala
-                    const offset = L.point(30, 30);
-                    if (selectedEntity.type === 'line') { 
-                        let l = lines[selectedEntity.index];
-                        let p1 = map.containerPointToLatLng(map.latLngToContainerPoint([l.lat1, l.lng1]).add(offset));
-                        let p2 = map.containerPointToLatLng(map.latLngToContainerPoint([l.lat2, l.lng2]).add(offset));
-                        lines.push({lat1: p1.lat, lng1: p1.lng, lat2: p2.lat, lng2: p2.lng, layerId: l.layerId}); 
-                        selectedEntity = {type: 'line', index: lines.length - 1, isVertex: false}; 
-                    } 
-                    else if (selectedEntity.type === 'polygon') { 
-                        let p = polygons[selectedEntity.index];
-                        let newPts = p.points.map(pt => map.containerPointToLatLng(map.latLngToContainerPoint(pt).add(offset)));
-                        polygons.push({points: newPts, layerId: p.layerId}); 
-                        selectedEntity = {type: 'polygon', index: polygons.length - 1, isVertex: false}; 
-                    }
-                    else if (selectedEntity.type === 'circle') { 
-                        let c = circles[selectedEntity.index];
-                        let pt = map.containerPointToLatLng(map.latLngToContainerPoint([c.lat, c.lng]).add(offset));
-                        circles.push({lat: pt.lat, lng: pt.lng, radius: c.radius, layerId: c.layerId}); 
-                        selectedEntity = {type: 'circle', index: circles.length - 1, isVertex: false}; 
-                    }
-                    renderScene();
-                }
-            }
-        });
-        window.addEventListener('keyup', (e) => { if (e.key === 'Shift') isShiftPressed = false; });
-
-        // --- FARE OLAYLARI (Harita üzerinde) ---
-        canvas.addEventListener('wheel', (e) => {
-            e.preventDefault(); 
-            const zoomDelta = e.deltaY > 0 ? -1 : 1;
-            map.setZoomAround(L.point(e.clientX, e.clientY), map.getZoom() + zoomDelta, { animate: false });
-        }, { passive: false });
-
-        canvas.addEventListener('mousedown', (e) => {
-            if (e.button === 1) { // Orta Tuş - Pan
-                isPanning = true; panStartPixel = L.point(e.clientX, e.clientY);
-                canvas.style.cursor = 'grabbing'; return; 
-            }
-            if (e.button === 0) { // Sol Tık
-                const mousePx = L.point(e.clientX, e.clientY);
-                const mouseLatLng = map.containerPointToLatLng(mousePx);
-                let activeLatLng = currentSnapLatLng ? currentSnapLatLng.latlng : mouseLatLng;
-                
-                // Ortho (Shift) Çizimi (Ekranda piksel bazında dikleme yapılıp LatLng'ye çevrilir)
-                if (isDrawing && isShiftPressed) {
-                    let refPx = startLatLng ? map.latLngToContainerPoint(startLatLng) : null;
-                    if (currentMode === 'POLYGON' && currentPolygonPoints.length > 0) refPx = map.latLngToContainerPoint(currentPolygonPoints[currentPolygonPoints.length - 1]);
-                    if (refPx) {
-                        let actPx = map.latLngToContainerPoint(activeLatLng);
-                        if (Math.abs(actPx.x - refPx.x) > Math.abs(actPx.y - refPx.y)) actPx.y = refPx.y; else actPx.x = refPx.x;
-                        activeLatLng = map.containerPointToLatLng(actPx);
-                    }
-                }
-
-                if (currentMode === 'SELECT') {
-                    const clicked = findEntityAtPx(mousePx);
-                    if (clicked) {
-                        if (!selectedEntity || selectedEntity.type !== clicked.type || selectedEntity.index !== clicked.index) selectedEntity = clicked;
-                        else if (clicked.isVertex) selectedEntity = clicked; 
-                        saveState(); isDraggingEntity = true; lastDragPixel = map.latLngToContainerPoint(activeLatLng);
-                    } else { selectedEntity = null; }
-                    renderScene(); return;
-                }
-                
-                if (currentMode === 'TEXT') {
-                    const t = prompt("Yazı girin:");
-                    if (t && t.trim() !== "") { saveState(); texts.push({ lat: activeLatLng.lat, lng: activeLatLng.lng, text: t, layerId: activeLayerId }); renderScene(); } return;
-                }
-                if (currentMode === 'LINE') {
-                    if (!isDrawing) { isDrawing = true; startLatLng = activeLatLng; } 
-                    else { saveState(); lines.push({ lat1: startLatLng.lat, lng1: startLatLng.lng, lat2: activeLatLng.lat, lng2: activeLatLng.lng, layerId: activeLayerId }); startLatLng = activeLatLng; }
-                } 
-                else if (currentMode === 'POLYGON') {
-                    if(!isDrawing) saveState(); isDrawing = true; currentPolygonPoints.push(activeLatLng);
-                }
-                else if (currentMode === 'CIRCLE') {
-                    if (!isDrawing) { isDrawing = true; startLatLng = activeLatLng; } 
-                    else {
-                        const r = calculateRealDistance(startLatLng, activeLatLng);
-                        if (r > 0) { saveState(); circles.push({ lat: startLatLng.lat, lng: startLatLng.lng, radius: r, layerId: activeLayerId }); }
-                        isDrawing = false;
-                    }
-                }
-                currentLatLng = activeLatLng; renderScene();
-            }
-        });
-
-        canvas.addEventListener('mousemove', (e) => {
-            const mousePx = L.point(e.clientX, e.clientY);
-            if (isPanning) { 
-                const dx = mousePx.x - panStartPixel.x, dy = mousePx.y - panStartPixel.y;
-                map.panBy([-dx, -dy], {animate: false}); panStartPixel = mousePx; return; 
-            }
-            
-            currentSnapLatLng = findSnapPoint(mousePx);
-            let activeLatLng = currentSnapLatLng ? currentSnapLatLng.latlng : map.containerPointToLatLng(mousePx);
-            
-            if (isDrawing && isShiftPressed) {
-                let refPx = startLatLng ? map.latLngToContainerPoint(startLatLng) : null;
-                if (currentMode === 'POLYGON' && currentPolygonPoints.length > 0) refPx = map.latLngToContainerPoint(currentPolygonPoints[currentPolygonPoints.length - 1]);
-                if (refPx) {
-                    let actPx = map.latLngToContainerPoint(activeLatLng);
-                    if (Math.abs(actPx.x - refPx.x) > Math.abs(actPx.y - refPx.y)) actPx.y = refPx.y; else actPx.x = refPx.x;
-                    activeLatLng = map.containerPointToLatLng(actPx);
-                }
-            }
-
-            coordsDisplay.innerText = `Enlem: ${activeLatLng.lat.toFixed(6)}, Boylam: ${activeLatLng.lng.toFixed(6)}`;
-            snapDisplay.innerText = currentSnapLatLng ? `[Yakalama: ${currentSnapLatLng.type}]` : (isShiftPressed && isDrawing ? '[DİK MOD]' : '');
-
-            if (currentMode === 'SELECT' && isDraggingEntity && selectedEntity) {
-                const actPx = map.latLngToContainerPoint(activeLatLng);
-                const dx = actPx.x - lastDragPixel.x, dy = actPx.y - lastDragPixel.y;
-                
-                if (selectedEntity.isVertex) {
-                    if (selectedEntity.type === 'line') {
-                        if (selectedEntity.vIndex === 1) { lines[selectedEntity.index].lat1 = activeLatLng.lat; lines[selectedEntity.index].lng1 = activeLatLng.lng; }
-                        else { lines[selectedEntity.index].lat2 = activeLatLng.lat; lines[selectedEntity.index].lng2 = activeLatLng.lng; }
-                    } else if (selectedEntity.type === 'polygon') {
-                        polygons[selectedEntity.index].points[selectedEntity.vIndex] = activeLatLng;
-                    }
-                } else {
-                    if (dx !== 0 || dy !== 0) {
-                        const shiftLL = (latlng) => map.containerPointToLatLng(map.latLngToContainerPoint(latlng).add(L.point(dx, dy)));
-                        if (selectedEntity.type === 'line') { 
-                            let l = lines[selectedEntity.index]; let p1 = shiftLL([l.lat1, l.lng1]), p2 = shiftLL([l.lat2, l.lng2]);
-                            l.lat1 = p1.lat; l.lng1 = p1.lng; l.lat2 = p2.lat; l.lng2 = p2.lng;
-                        } 
-                        else if (selectedEntity.type === 'polygon') { polygons[selectedEntity.index].points = polygons[selectedEntity.index].points.map(pt => shiftLL(pt)); } 
-                        else if (selectedEntity.type === 'circle') { let c = circles[selectedEntity.index]; let p = shiftLL([c.lat, c.lng]); c.lat = p.lat; c.lng = p.lng; } 
-                        else if (selectedEntity.type === 'text') { let t = texts[selectedEntity.index]; let p = shiftLL([t.lat, t.lng]); t.lat = p.lat; t.lng = p.lng; } 
-                    }
-                }
-                lastDragPixel = actPx; renderScene(); return;
-            }
-
-            if (isDrawing) currentLatLng = activeLatLng; 
-            renderScene(); 
-        });
-
-        window.addEventListener('mouseup', (e) => {
-            if (e.button === 1) { isPanning = false; canvas.style.cursor = currentMode === 'SELECT' ? 'pointer' : (currentMode === 'TEXT' ? 'text' : 'crosshair'); }
-            if (e.button === 0 && isDraggingEntity) { isDraggingEntity = false; }
-        });
-
-        canvas.addEventListener('contextmenu', (e) => {
-            e.preventDefault(); 
-            if (currentMode === 'LINE' || currentMode === 'CIRCLE') { isDrawing = false; } 
-            else if (currentMode === 'POLYGON' && isDrawing) {
-                if (currentPolygonPoints.length > 2) { polygons.push({ points: [...currentPolygonPoints], layerId: activeLayerId }); }
-                isDrawing = false; currentPolygonPoints = [];
-            }
-            else if (currentMode === 'SELECT') { selectedEntity = null; isDraggingEntity = false; }
-            renderScene();
-        });
-
-        // --- DOSYA ve EXPORT ---
-        document.getElementById('btn-clear').addEventListener('click', () => {
-            if(confirm("Tüm çizimleri silmek istediğinize emin misiniz?")) {
-                saveState(); lines = []; polygons = []; circles = []; texts = [];
-                isDrawing = false; selectedEntity = null; currentPolygonPoints = []; renderScene();
-            }
-        });
-        
-        document.getElementById('btn-save').addEventListener('click', () => {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ version: "FINAL", layers, lines, polygons, circles, texts, layerCounter }));
-            const a = document.createElement('a'); a.href = dataStr; a.download = "Kisisel_MiniCAD.json"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        });
-        
-        document.getElementById('btn-load').addEventListener('click', () => document.getElementById('file-input').click());
-        document.getElementById('file-input').addEventListener('change', (e) => {
-            const file = e.target.files[0]; if (!file) return; const reader = new FileReader();
-            reader.onload = function(e) { try { saveState(); restoreState(e.target.result); alert("Proje yüklendi!"); } catch (err) { alert("Hata!"); } document.getElementById('file-input').value = ''; }; reader.readAsText(file);
-        });
-        
-        document.getElementById('btn-export').addEventListener('click', () => {
-            if (lines.length===0 && polygons.length===0 && circles.length===0 && texts.length===0) { alert("Çizim yok!"); return; }
-            let oLat = lines.length > 0 ? lines[0].lat1 : (polygons.length > 0 ? polygons[0].points[0].lat : map.getCenter().lat);
-            let oLng = lines.length > 0 ? lines[0].lng1 : (polygons.length > 0 ? polygons[0].points[0].lng : map.getCenter().lng);
-            const toMeter = (lat, lng) => { return { x: (lng - oLng)*(111320*Math.cos(oLat*Math.PI/180)), y: (lat - oLat)*111320 }; };
-
-            let dxf = "0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n" + layers.length + "\n";
-            layers.forEach((l) => { let colorCode = 7; if (l.color === '#D13438') colorCode = 1; else if (l.color === '#0078D7') colorCode = 5; else if (l.color === '#107C10') colorCode = 3; else if (l.color === '#8A2BE2') colorCode = 6; dxf += "0\nLAYER\n2\n" + l.name + "\n70\n0\n62\n" + colorCode + "\n"; });
-            dxf += "0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n";
-            lines.forEach(line => { const l = layers.find(layer => layer.id === line.layerId) || {name:'0'}; const p1 = toMeter(line.lat1, line.lng1); const p2 = toMeter(line.lat2, line.lng2); dxf += "0\nLINE\n8\n" + l.name + "\n10\n" + p1.x + "\n20\n" + p1.y + "\n30\n0.0\n11\n" + p2.x + "\n21\n" + p2.y + "\n31\n0.0\n"; });
-            polygons.forEach(poly => { const l = layers.find(layer => layer.id === poly.layerId) || {name:'0'}; dxf += "0\nLWPOLYLINE\n8\n" + l.name + "\n90\n" + poly.points.length + "\n70\n1\n"; poly.points.forEach(pt => { const p = toMeter(pt.lat, pt.lng); dxf += "10\n" + p.x + "\n20\n" + p.y + "\n"; }); });
-            circles.forEach(circle => { const l = layers.find(layer => layer.id === circle.layerId) || {name:'0'}; const p = toMeter(circle.lat, circle.lng); dxf += "0\nCIRCLE\n8\n" + l.name + "\n10\n" + p.x + "\n20\n" + p.y + "\n30\n0.0\n40\n" + circle.radius + "\n"; });
-            texts.forEach(txt => { const l = layers.find(layer => layer.id === txt.layerId) || {name:'0'}; const p = toMeter(txt.lat, txt.lng); dxf += "0\nTEXT\n8\n" + l.name + "\n10\n" + p.x + "\n20\n" + p.y + "\n30\n0.0\n40\n20\n1\n" + txt.text + "\n"; });
-            dxf += "0\nENDSEC\n0\nEOF\n";
-            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dxf], {type: 'text/plain'})); a.download = 'MiniCAD_Koordinatli.dxf'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        });
-
-        // Başlangıç
-        renderLayerUI();
-        saveState(); 
-        renderScene();
-    </script>
+hesapla();
+</script>
 </body>
 </html>
